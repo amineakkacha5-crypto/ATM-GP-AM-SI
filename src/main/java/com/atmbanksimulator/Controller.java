@@ -41,6 +41,9 @@ public class Controller {
             case "Bal":
                 UIModel.processBalance();
                 break;
+            case "Acc":
+                UIModel.processSwitchAccount();
+                break;
             case "Mini":
                 UIModel.processMiniStatement();
                 break;

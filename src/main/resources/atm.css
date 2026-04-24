@@ -20,122 +20,173 @@
 /* ── Welcome Screen ──────────────────────────────────── */
 .welcome-pane {
     -fx-background-color:
-        linear-gradient(to bottom, rgba(255,255,255,0.98), rgba(244,251,255,0.98));
-    -fx-background-radius: 34;
-    -fx-border-color: rgba(108, 169, 212, 0.24);
-    -fx-border-width: 1.2;
-    -fx-border-radius: 34;
-    -fx-max-width: 600;
-    -fx-effect: dropshadow(gaussian, rgba(23, 76, 111, 0.22), 34, 0.2, 0, 14);
+        linear-gradient(to bottom, rgba(255,255,255,0.99), rgba(242,250,255,0.99));
+    -fx-background-radius: 36;
+    -fx-border-color: rgba(100, 160, 210, 0.28);
+    -fx-border-width: 1.5;
+    -fx-border-radius: 36;
+    -fx-max-width: 640;
+    -fx-effect: dropshadow(gaussian, rgba(16, 65, 100, 0.28), 40, 0.22, 0, 16);
 }
 
 .welcome-header {
     -fx-background-color:
-        linear-gradient(to right, #0e5e94 0%, #1f79b7 52%, #3da5d9 100%);
-    -fx-background-radius: 34 34 0 0;
-    -fx-padding: 20 24 20 24;
+        linear-gradient(to right, #083d6b 0%, #0e5e94 40%, #1a7fbe 72%, #2ea8de 100%);
+    -fx-background-radius: 36 36 0 0;
+    -fx-padding: 22 28 22 28;
+    -fx-effect: dropshadow(gaussian, rgba(8, 50, 90, 0.35), 10, 0.2, 0, 4);
 }
 
 .welcome-brand {
-    -fx-font: bold 17pt "Segoe UI";
-    -fx-text-fill: #f7fcff;
+    -fx-font: bold 18pt "Segoe UI";
+    -fx-text-fill: #eaf5ff;
+}
+
+.welcome-header-tag {
+    -fx-font: 11pt "Segoe UI";
+    -fx-text-fill: rgba(200, 235, 255, 0.75);
 }
 
 .welcome-center {
-    -fx-padding: 32 28 26 28;
+    -fx-padding: 24 28 24 28;
 }
 
 .welcome-logo {
-    -fx-effect: dropshadow(gaussian, rgba(35, 127, 193, 0.20), 24, 0.16, 0, 6);
+    -fx-effect: dropshadow(gaussian, rgba(30, 110, 175, 0.22), 20, 0.14, 0, 5);
 }
 
 .welcome-slogan {
-    -fx-font: 11pt "Segoe UI";
-    -fx-text-fill: #4e7386;
+    -fx-font: bold 10pt "Segoe UI";
+    -fx-text-fill: #5e8fa8;
     -fx-text-alignment: center;
+    -fx-letter-spacing: 2;
 }
 
 .welcome-title {
-    -fx-font: bold 36pt "Segoe UI";
-    -fx-text-fill: #15608f;
+    -fx-font: bold 34pt "Segoe UI";
+    -fx-text-fill: #0d5a88;
     -fx-text-alignment: center;
 }
 
 .welcome-subtitle {
-    -fx-font: 15pt "Segoe UI";
-    -fx-text-fill: #597382;
+    -fx-font: 14pt "Segoe UI";
+    -fx-text-fill: #4e6e80;
     -fx-text-alignment: center;
-    -fx-line-spacing: 2;
+    -fx-line-spacing: 3;
 }
 
 .welcome-status {
-    -fx-font: bold 14pt "Segoe UI";
-    -fx-text-fill: #214d61;
-    -fx-background-color: linear-gradient(to right, rgba(33,119,180,0.08), rgba(64,165,217,0.12));
-    -fx-background-radius: 18;
-    -fx-padding: 12 16 12 16;
+    -fx-font: bold 13pt "Segoe UI";
+    -fx-text-fill: #1a4e66;
+    -fx-background-color: linear-gradient(to right, rgba(20,110,170,0.09), rgba(50,155,210,0.13));
+    -fx-background-radius: 20;
+    -fx-border-color: rgba(80, 150, 200, 0.18);
+    -fx-border-width: 1;
+    -fx-border-radius: 20;
+    -fx-padding: 10 18 10 18;
     -fx-text-alignment: center;
+}
+
+.welcome-divider {
+    -fx-background-color: rgba(100, 160, 200, 0.22);
+    -fx-pref-height: 1;
 }
 
 .welcome-actions {
     -fx-font: 12pt "Segoe UI";
-    -fx-text-fill: #397298;
-    -fx-line-spacing: 3;
+    -fx-text-fill: #4e7e98;
+    -fx-line-spacing: 2;
     -fx-text-alignment: center;
 }
 
 .welcome-buttons {
-    -fx-padding: 4 0 0 0;
+    -fx-padding: 6 0 0 0;
 }
 
 .welcome-shortcut {
-    -fx-background-color: linear-gradient(to bottom, #1f8bd0, #116598);
+    -fx-background-color: linear-gradient(to bottom, #1789cc, #0d6099);
     -fx-text-fill: #ffffff;
     -fx-border-color: transparent;
-    -fx-background-radius: 18;
-    -fx-border-radius: 18;
+    -fx-background-radius: 20;
+    -fx-border-radius: 20;
     -fx-font: bold 14pt "Segoe UI";
-    -fx-pref-height: 60;
-    -fx-padding: 0 22;
-    -fx-effect: dropshadow(gaussian, rgba(20, 102, 150, 0.18), 20, 0.16, 0, 7);
+    -fx-pref-height: 62;
+    -fx-padding: 0 28;
+    -fx-effect: dropshadow(gaussian, rgba(14, 90, 140, 0.28), 18, 0.18, 0, 6);
+    -fx-cursor: hand;
 }
 
 .welcome-shortcut:hover {
-    -fx-background-color: linear-gradient(to bottom, #2598e0, #1674ab);
-    -fx-text-fill: #ffffff;
+    -fx-background-color: linear-gradient(to bottom, #1e98df, #1270ae);
+    -fx-effect: dropshadow(gaussian, rgba(14, 90, 140, 0.38), 22, 0.2, 0, 8);
 }
 
 .welcome-shortcut.btn-success {
-    -fx-background-color: linear-gradient(to bottom, #33c788, #15935f);
+    -fx-background-color: linear-gradient(to bottom, #28b870, #118848);
 }
 
 .welcome-shortcut.btn-success:hover {
-    -fx-background-color: linear-gradient(to bottom, #3ed798, #1aa76d);
+    -fx-background-color: linear-gradient(to bottom, #32cc80, #149e56);
 }
 
 .welcome-outline {
-    -fx-background-color: rgba(255,255,255,0.82);
-    -fx-text-fill: #cb564f;
-    -fx-border-color: rgba(203, 86, 79, 0.65);
-    -fx-border-width: 1.8;
+    -fx-background-color: rgba(255,255,255,0.75);
+    -fx-text-fill: #8c3e38;
+    -fx-border-color: rgba(180, 70, 65, 0.50);
+    -fx-border-width: 1.5;
     -fx-effect: none;
 }
 
 .welcome-outline:hover {
-    -fx-background-color: #fff4f2;
-    -fx-text-fill: #b84a43;
+    -fx-background-color: #fff6f5;
+    -fx-text-fill: #a0332c;
+    -fx-border-color: rgba(190, 70, 60, 0.75);
 }
 
 .welcome-link {
     -fx-background-color: transparent;
     -fx-border-color: transparent;
-    -fx-text-fill: #2b77aa;
-    -fx-font: 14pt "Segoe UI";
-    -fx-padding: 10 0 0 0;
+    -fx-text-fill: #1e6fa8;
+    -fx-font: bold 14pt "Segoe UI";
+    -fx-padding: 12 0 0 0;
+    -fx-cursor: hand;
 }
 
 .welcome-link:hover {
+    -fx-text-fill: #1480c0;
     -fx-underline: true;
+}
+
+/* ── Goodbye Mode ────────────────────────────────────── */
+.goodbye-mode .welcome-header {
+    -fx-background-color:
+        linear-gradient(to right, #0a5c3a 0%, #0e7a50 40%, #18a86c 72%, #22c882 100%);
+}
+
+.goodbye-mode .welcome-title {
+    -fx-text-fill: #0a6644;
+}
+
+.goodbye-mode .welcome-status {
+    -fx-background-color: linear-gradient(to right, rgba(15,110,70,0.10), rgba(30,170,110,0.14));
+    -fx-border-color: rgba(30, 150, 90, 0.20);
+    -fx-text-fill: #0a5a38;
+}
+
+.goodbye-mode .welcome-link {
+    -fx-background-color: linear-gradient(to bottom, #18a86c, #0e7a50);
+    -fx-text-fill: #ffffff;
+    -fx-background-radius: 20;
+    -fx-border-radius: 20;
+    -fx-pref-height: 62;
+    -fx-padding: 0 28;
+    -fx-effect: dropshadow(gaussian, rgba(10, 100, 60, 0.30), 18, 0.18, 0, 6);
+    -fx-underline: false;
+}
+
+.goodbye-mode .welcome-link:hover {
+    -fx-background-color: linear-gradient(to bottom, #20c07c, #12905e);
+    -fx-underline: false;
 }
 
 /* ── ATM Panel ───────────────────────────────────────── */
@@ -377,4 +428,54 @@
     -fx-font: 11pt "Segoe UI";
     -fx-text-fill: #6d8a96;
     -fx-padding: 4 8;
+}
+
+/* ── Clock ───────────────────────────────────────────── */
+.clock-label {
+    -fx-font: bold 13pt "Consolas";
+    -fx-text-fill: #1e5a7a;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+}
+
+/* ── Session Progress Bar ────────────────────────────── */
+.session-bar {
+    -fx-pref-height: 7;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-background-color: rgba(180, 215, 230, 0.45);
+    -fx-padding: 0;
+}
+
+.session-bar .bar {
+    -fx-background-radius: 4;
+    -fx-background-color: linear-gradient(to right, #33d9b2, #22c1a0);
+}
+
+.session-bar .track {
+    -fx-background-color: transparent;
+    -fx-background-radius: 4;
+}
+
+.session-bar-warn .bar {
+    -fx-background-color: linear-gradient(to right, #ffb347, #e05c42);
+}
+
+/* ── Theme Toggle Button ─────────────────────────────── */
+.theme-toggle-btn {
+    -fx-pref-width: 42;
+    -fx-min-width: 42;
+    -fx-pref-height: 42;
+    -fx-font-size: 18;
+    -fx-background-color: rgba(255, 255, 255, 0.65);
+    -fx-border-color: rgba(100, 160, 200, 0.35);
+    -fx-background-radius: 21;
+    -fx-border-radius: 21;
+    -fx-cursor: hand;
+    -fx-padding: 0;
+}
+
+.theme-toggle-btn:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.92);
+    -fx-border-color: rgba(60, 140, 190, 0.55);
 }

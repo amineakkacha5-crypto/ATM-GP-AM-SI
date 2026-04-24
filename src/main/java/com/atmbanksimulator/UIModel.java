@@ -1,5 +1,9 @@
 package com.atmbanksimulator;
 
+import java.util.Timer;
+import java.util.TimerTask;
+import javafx.application.Platform;
+
 // ===== 🧠 UIModel (Brain) =====
 
 // The UIModel represents all the actual content and functionality of the app
@@ -9,6 +13,8 @@ package com.atmbanksimulator;
 // something changes
 public class UIModel {
     private static final String BLANK_INPUT = "";
+    private static final int INACTIVITY_WARNING_SECONDS = 20;
+    private static final int LOGOUT_COUNTDOWN_SECONDS = 10;
 
     View view; // Reference to the View (part of the MVC setup)
     private Bank bank; // The ATM communicates with this Bank
@@ -49,11 +55,14 @@ public class UIModel {
     private String pendingOldPassword = "";
     private String transferTargetAccount = "";
     private String pendingTransactionAction = "";
+    private String activeAccountBucket = BankAccount.ACCOUNT_CURRENT;
     private String selectedTransactionAccount = BankAccount.ACCOUNT_CURRENT;
     private int pendingTransactionAmount = 0;
     private String newAccountNumber = "";
     private String newAccountPassword = "";
     private int newAccountBalance = 0;
+
+    private Timer autoLogoutTimer;
 
     // Variables shown on the View display
     private String message;                // Message label text
@@ -83,6 +92,7 @@ public class UIModel {
         pendingOldPassword = "";
         transferTargetAccount = "";
         pendingTransactionAction = "";
+        activeAccountBucket = BankAccount.ACCOUNT_CURRENT;
         selectedTransactionAccount = BankAccount.ACCOUNT_CURRENT;
         pendingTransactionAmount = 0;
         newAccountNumber = "";
@@ -167,6 +177,8 @@ public class UIModel {
                 accPasswd = numberPadInput;
                 if ( bank.login(accNumber, accPasswd) )
                 {
+                    activeAccountBucket = BankAccount.ACCOUNT_CURRENT;
+                    selectedTransactionAccount = activeAccountBucket;
                     showLoggedInPage("Logged In: " + bank.getLoggedInAccountType());
                     view.playSuccessSound();
                 } else {
@@ -294,6 +306,39 @@ public class UIModel {
         update();
     }
 
+    public void processSwitchAccount() {
+        if (!bank.loggedIn()) {
+            reset("Log in before switching accounts");
+            view.playErrorSound();
+        } else if (state.equals(STATE_LOGGED_IN) || state.equals(STATE_RECEIPT)) {
+            activeAccountBucket = BankAccount.ACCOUNT_CURRENT.equals(activeAccountBucket)
+                    ? BankAccount.ACCOUNT_SAVINGS
+                    : BankAccount.ACCOUNT_CURRENT;
+            selectedTransactionAccount = activeAccountBucket;
+            showLoggedInPage("Viewing " + formatAccountBucketLabel(activeAccountBucket) + " Account");
+            view.playSuccessSound();
+        } else if (state.equals(STATE_TRANSFER_TARGET) || state.equals(STATE_TRANSFER_AMOUNT)) {
+            activeAccountBucket = BankAccount.ACCOUNT_CURRENT.equals(activeAccountBucket)
+                    ? BankAccount.ACCOUNT_SAVINGS
+                    : BankAccount.ACCOUNT_CURRENT;
+            selectedTransactionAccount = activeAccountBucket;
+            String switchMsg = "Transferring from: " + formatAccountBucketLabel(activeAccountBucket);
+            if (state.equals(STATE_TRANSFER_TARGET)) {
+                showTransferTargetPage(switchMsg);
+            } else if (isInternalTransfer()) {
+                showTransferAmountPage(switchMsg,
+                        "Money will move from " + formatAccountBucketLabel(selectedTransactionAccount)
+                                + " to your " + getInternalTransferTargetLabel() + " balance.");
+            } else {
+                showTransferAmountPage(switchMsg);
+            }
+            view.playSuccessSound();
+        } else {
+            message = "Finish or cancel the current step before switching accounts";
+        }
+        update();
+    }
+
     // Handle the Withdraw button:
     // If the user is logged in, attempt to withdraw the amount entered;
     // otherwise, reset the ATM and display an error message.
@@ -304,7 +349,8 @@ public class UIModel {
             if (amount > 0) {
                 pendingTransactionAmount = amount;
                 pendingTransactionAction = ACTION_WITHDRAW;
-                showTransactionAccountSelectionPage("Choose Withdrawal Account");
+                selectedTransactionAccount = activeAccountBucket;
+                showWithdrawConfirmationPage("Confirm Withdrawal");
             }
             else{
                 showLoggedInPage("Invalid Amount",
@@ -344,7 +390,8 @@ public class UIModel {
             if (amount > 0) {
                 pendingTransactionAmount = amount;
                 pendingTransactionAction = ACTION_DEPOSIT;
-                showTransactionAccountSelectionPage("Choose Deposit Account");
+                selectedTransactionAccount = activeAccountBucket;
+                executeDeposit();
             }
             else {
                 showLoggedInPage("Invalid Amount",
@@ -380,7 +427,7 @@ public class UIModel {
         } else if (state.equals(STATE_SELECT_TRANSACTION_ACCOUNT)) {
             pendingTransactionAction = "";
             pendingTransactionAmount = 0;
-            selectedTransactionAccount = BankAccount.ACCOUNT_CURRENT;
+            selectedTransactionAccount = activeAccountBucket;
             showLoggedInPage("Transaction Cancelled");
         } else if (state.equals(STATE_TRANSFER_TARGET) || state.equals(STATE_TRANSFER_AMOUNT) || state.equals(STATE_TRANSFER_CONFIRM)) {
             transferTargetAccount = "";
@@ -410,7 +457,8 @@ public class UIModel {
             transferTargetAccount = "";
             pendingTransactionAmount = 0;
             pendingTransactionAction = ACTION_TRANSFER;
-            showTransactionAccountSelectionPage("Choose Transfer Account");
+            selectedTransactionAccount = activeAccountBucket;
+            showTransferTargetPage("Transfer Between Accounts");
         } else if (state.equals(STATE_TRANSFER_CONFIRM)) {
             handleTransferConfirmation();
         } else {
@@ -452,6 +500,7 @@ public class UIModel {
         pendingOldPassword = "";
         transferTargetAccount = "";
         pendingTransactionAction = "";
+        activeAccountBucket = BankAccount.ACCOUNT_CURRENT;
         selectedTransactionAccount = BankAccount.ACCOUNT_CURRENT;
         pendingTransactionAmount = 0;
         newAccountNumber = "";
@@ -472,11 +521,56 @@ public class UIModel {
 
     // Notify the View of changes by calling its update method
     private void update() {
+        if (bank.loggedIn()) {
+            resetAutoLogoutTimer();
+        } else {
+            cancelAutoLogoutTimer();
+        }
         view.update(message, numberPadInput, result, state,
                 buildDashboardTitle(),
                 buildDashboardBalance(),
                 buildDashboardDetail(),
                 buildDashboardHistory());
+    }
+
+    private void resetAutoLogoutTimer() {
+        cancelAutoLogoutTimer();
+        view.resetSessionBar(INACTIVITY_WARNING_SECONDS);
+        autoLogoutTimer = new Timer(true);
+        autoLogoutTimer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                Platform.runLater(() -> {
+                    if (bank.loggedIn()) {
+                        view.showInactivityWarning(LOGOUT_COUNTDOWN_SECONDS,
+                                UIModel.this::onUserStillHere,
+                                UIModel.this::onAutoLogout);
+                    }
+                });
+            }
+        }, INACTIVITY_WARNING_SECONDS * 1000L);
+    }
+
+    void onUserStillHere() {
+        if (bank.loggedIn()) {
+            resetAutoLogoutTimer();
+        }
+    }
+
+    void onAutoLogout() {
+        if (bank.loggedIn()) {
+            bank.logout();
+            reset("Session timed out after inactivity");
+            update();
+        }
+    }
+
+    private void cancelAutoLogoutTimer() {
+        if (autoLogoutTimer != null) {
+            autoLogoutTimer.cancel();
+            autoLogoutTimer = null;
+        }
+        view.hideSessionBar();
     }
 
     private String getWelcomeInstructions() {
@@ -486,7 +580,8 @@ public class UIModel {
     private String getLoggedInInstructions() {
         return "Next actions\n"
                 + "Enter an amount, then press Dep for pounds, EUR for euros, or USD for dollars.\n"
-                + "Before money moves, choose 1 for Current or 2 for Savings.\n"
+                + "Press Acc to switch between Current and Savings.\n"
+                + "Deposits, withdrawals, and transfers use the account you are viewing.\n"
                 + "Press W/D to withdraw in pounds.\n"
                 + "Press Bal for the latest balance view.\n"
                 + "Press Mini for a popup mini statement.\n"
@@ -501,6 +596,14 @@ public class UIModel {
 
     private String formatAccountBucketLabel(String accountBucket) {
         return bank.getAccountBucketLabel(accountBucket);
+    }
+
+    private boolean isInternalTransfer() {
+        return accNumber.equals(transferTargetAccount);
+    }
+
+    private String getInternalTransferTargetLabel() {
+        return bank.getAccountBucketLabel(bank.getOppositeAccountBucket(selectedTransactionAccount));
     }
 
     private void handlePasswordChange() {
@@ -550,14 +653,15 @@ public class UIModel {
             view.playErrorSound();
             return;
         }
-        if (accNumber.equals(targetAccount)) {
-            showTransferTargetPage("Target Account Invalid", "You cannot transfer to the same account");
-            view.playErrorSound();
-            return;
-        }
 
         transferTargetAccount = targetAccount;
-        showTransferAmountPage("Target Account Accepted");
+        if (accNumber.equals(targetAccount)) {
+            showTransferAmountPage("Internal Transfer Selected",
+                    "Money will move from " + formatAccountBucketLabel(selectedTransactionAccount)
+                            + " to your " + getInternalTransferTargetLabel() + " balance.");
+        } else {
+            showTransferAmountPage("Target Account Accepted");
+        }
     }
 
     private void handleTransferAmount() {
@@ -570,19 +674,32 @@ public class UIModel {
             return;
         }
         pendingTransactionAmount = amount;
-        showTransferConfirmationPage("Confirm Transfer",
-                "Transfer " + formatCurrency(amount) + " from "
-                        + bank.getAccountBucketLabel(selectedTransactionAccount)
-                        + " to account " + transferTargetAccount + "?");
+        selectedTransactionAccount = activeAccountBucket;
+        if (isInternalTransfer()) {
+            showTransferConfirmationPage("Confirm Internal Transfer",
+                    "Transfer " + formatCurrency(amount) + " from "
+                            + bank.getAccountBucketLabel(selectedTransactionAccount)
+                            + " to your " + getInternalTransferTargetLabel() + " balance?");
+        } else {
+            showTransferConfirmationPage("Confirm Transfer",
+                    "Transfer " + formatCurrency(amount) + " from "
+                            + bank.getAccountBucketLabel(selectedTransactionAccount)
+                            + " to account " + transferTargetAccount + "?");
+        }
     }
 
     private void handleTransferConfirmation() {
         String transferError = bank.transfer(pendingTransactionAmount, transferTargetAccount, selectedTransactionAccount);
         if (transferError == null) {
+            String receiptHeadline = isInternalTransfer()
+                    ? "Transferred: " + formatCurrency(pendingTransactionAmount)
+                        + "\nFrom: " + bank.getAccountBucketLabel(selectedTransactionAccount)
+                        + "\nTo: " + getInternalTransferTargetLabel()
+                    : "Transferred: " + formatCurrency(pendingTransactionAmount)
+                        + "\nFrom: " + bank.getAccountBucketLabel(selectedTransactionAccount)
+                        + "\nTo account: " + transferTargetAccount;
             showReceiptPage("Transfer Successful",
-                    buildReceiptSummary("Transferred: " + formatCurrency(pendingTransactionAmount)
-                            + "\nFrom: " + bank.getAccountBucketLabel(selectedTransactionAccount)
-                            + "\nTo account: " + transferTargetAccount,
+                    buildReceiptSummary(receiptHeadline,
                             bank.getAccountBucketLabel(selectedTransactionAccount)));
             transferTargetAccount = "";
             pendingTransactionAction = "";
@@ -706,6 +823,7 @@ public class UIModel {
         }
         pendingTransactionAction = "";
         pendingTransactionAmount = 0;
+        activeAccountBucket = selectedTransactionAccount;
     }
 
     private void executeForeignCurrencyDeposit(String currencyCode) {
@@ -730,6 +848,7 @@ public class UIModel {
 
         pendingTransactionAction = "";
         pendingTransactionAmount = 0;
+        activeAccountBucket = selectedTransactionAccount;
     }
 
     private boolean acceptsNumericInput() {
@@ -787,7 +906,8 @@ public class UIModel {
 
         pendingTransactionAmount = amount;
         pendingTransactionAction = actionCode;
-        showTransactionAccountSelectionPage("Choose " + currencyCode + " Deposit Account");
+        selectedTransactionAccount = activeAccountBucket;
+        executeForeignCurrencyDeposit(currencyCode);
         update();
     }
 
@@ -860,6 +980,7 @@ public class UIModel {
         message = msg;
         result = "Transfer Money\n\nFrom: " + formatAccountBucketLabel(selectedTransactionAccount)
                 + "\nStep 1 of 2\nEnter the target account number, then press Ent.\n"
+                + "Tip: enter your own account number to move money between Savings and Current.\n"
                 + extraInfo + "\nPress Fin to cancel.";
     }
 
@@ -913,6 +1034,8 @@ public class UIModel {
         StringBuilder builder = new StringBuilder();
         builder.append("ACCOUNT DASHBOARD")
                 .append("\nType: ").append(bank.getLoggedInAccountType())
+                .append("\nViewing: ").append(formatAccountBucketLabel(activeAccountBucket))
+                .append("\nSelected Balance: ").append(formatCurrency(bank.getBalance(activeAccountBucket)))
                 .append("\nCurrent: ").append(formatCurrency(bank.getCurrentBalance()))
                 .append("\nSavings: ").append(formatCurrency(bank.getSavingsBalance()))
                 .append("\nTotal: ").append(formatCurrency(bank.getBalance()));
@@ -938,7 +1061,9 @@ public class UIModel {
         StringBuilder builder = new StringBuilder();
         builder.append(bank.getLoggedInAccountType())
                 .append("\nAccount: ").append(accNumber)
-                .append("\nBalance: ").append(formatCurrency(bank.getBalance()));
+                .append("\nViewing: ").append(formatAccountBucketLabel(activeAccountBucket))
+                .append("\nBalance: ").append(formatCurrency(bank.getBalance(activeAccountBucket)))
+                .append("\nTotal: ").append(formatCurrency(bank.getBalance()));
 
         String warning = bank.getLowBalanceWarning();
         if (!warning.isBlank()) {
@@ -995,7 +1120,7 @@ public class UIModel {
 
     private String buildDashboardTitle() {
         if (bank.loggedIn() && state.equals(STATE_LOGGED_IN)) {
-            return bank.getLoggedInAccountType();
+            return bank.getLoggedInAccountType() + " - " + formatAccountBucketLabel(activeAccountBucket);
         }
 
         return switch (state) {
@@ -1016,7 +1141,8 @@ public class UIModel {
         if (bank.loggedIn()) {
             if (state.equals(STATE_RECEIPT) || state.equals(STATE_SELECT_TRANSACTION_ACCOUNT)
                     || state.equals(STATE_TRANSFER_TARGET) || state.equals(STATE_TRANSFER_AMOUNT)
-                    || state.equals(STATE_TRANSFER_CONFIRM) || state.equals(STATE_WITHDRAW_CONFIRM)) {
+                    || state.equals(STATE_TRANSFER_CONFIRM) || state.equals(STATE_WITHDRAW_CONFIRM)
+                    || state.equals(STATE_LOGGED_IN)) {
                 return formatCurrency(bank.getBalance(selectedTransactionAccount));
             }
             return formatCurrency(bank.getBalance());
@@ -1031,8 +1157,12 @@ public class UIModel {
         if (bank.loggedIn()) {
             StringBuilder builder = new StringBuilder();
             builder.append("Account ").append(accNumber)
+                    .append("\nActive: ").append(formatAccountBucketLabel(activeAccountBucket))
+                    .append(" (press Acc to switch)")
+                    .append("\nAvailable: ").append(formatCurrency(bank.getBalance(activeAccountBucket)))
                     .append("\nCurrent: ").append(formatCurrency(bank.getCurrentBalance()))
                     .append("\nSavings: ").append(formatCurrency(bank.getSavingsBalance()))
+                    .append("\nTotal: ").append(formatCurrency(bank.getBalance()))
                     .append("\n").append(bank.getLoggedInAccountFeatures());
 
             String warning = bank.getLowBalanceWarning();
@@ -1071,7 +1201,9 @@ public class UIModel {
             if (state.equals(STATE_RECEIPT)) {
                 return receiptContent;
             }
-            return bank.getMiniStatement();
+            return "Viewing " + formatAccountBucketLabel(activeAccountBucket)
+                    + "\nAvailable balance: " + formatCurrency(bank.getBalance(activeAccountBucket))
+                    + "\n\nRecent transactions\n" + bank.getMiniStatement();
         }
 
         return switch (state) {

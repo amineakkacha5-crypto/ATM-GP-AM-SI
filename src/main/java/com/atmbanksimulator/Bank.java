@@ -362,10 +362,27 @@ public class Bank {
         if (targetAccount == null) {
             return "Target account was not found";
         }
-        if (targetAccount.getAccNumber().equals(loggedInAccount.getAccNumber())) {
-            return "Cannot transfer to the same account";
-        }
         String normalizedBucket = BankAccount.normalizeAccountBucket(sourceAccountBucket);
+        if (targetAccount.getAccNumber().equals(loggedInAccount.getAccNumber())) {
+            String targetBucket = getOppositeAccountBucket(normalizedBucket);
+            if (!loggedInAccount.withdrawFrom(normalizedBucket, amount)) {
+                return "Insufficient funds for transfer";
+            }
+            int balanceAfterWithdrawal = loggedInAccount.getBalance();
+            if (!loggedInAccount.depositTo(targetBucket, amount)) {
+                loggedInAccount.depositTo(normalizedBucket, amount);
+                return "Transfer could not be completed";
+            }
+            loggedInAccount.recordTransaction("TRANSFER OUT", -amount,
+                    "From " + getAccountBucketLabel(normalizedBucket) + " to your " + getAccountBucketLabel(targetBucket),
+                    balanceAfterWithdrawal);
+            loggedInAccount.recordTransaction("TRANSFER IN", amount,
+                    "To " + getAccountBucketLabel(targetBucket) + " from your " + getAccountBucketLabel(normalizedBucket),
+                    loggedInAccount.getBalance());
+            saveData();
+            return null;
+        }
+
         if (!loggedInAccount.withdrawFrom(normalizedBucket, amount)) {
             return "Insufficient funds for transfer";
         }
@@ -531,5 +548,11 @@ public class Bank {
         return BankAccount.ACCOUNT_SAVINGS.equals(BankAccount.normalizeAccountBucket(accountBucket))
                 ? "Savings"
                 : "Current";
+    }
+
+    public String getOppositeAccountBucket(String accountBucket) {
+        return BankAccount.ACCOUNT_SAVINGS.equals(BankAccount.normalizeAccountBucket(accountBucket))
+                ? BankAccount.ACCOUNT_CURRENT
+                : BankAccount.ACCOUNT_SAVINGS;
     }
 }

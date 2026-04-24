@@ -5,7 +5,10 @@ import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.SourceDataLine;
 
+import javafx.animation.FadeTransition;
+import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -13,11 +16,15 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 import javafx.scene.text.*;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.util.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 // ===== 🙂 View (Eyes / Ears / Nose / Mouth / Face) =====
 
@@ -65,6 +72,11 @@ class View {
     private Button exitButton;
     private Button returnButton;
     private Stage mainWindow;
+    private Scene mainScene;
+    private ProgressBar sessionBar;
+    private Timeline sessionBarTimeline;
+    private Label clockLabel;
+    private boolean darkMode = false;
 
     // start() is called from Main to set up the UI.
     // Important: create controls here (not in the constructor or as field initializers),
@@ -81,10 +93,11 @@ class View {
         rootPane.getChildren().addAll(welcomePane, grid);
 
         // add the complete GUI to the window and display it
-        Scene scene = new Scene(rootPane, W, H);
-        scene.getStylesheets().add("atm.css"); // tell to use our css file
-        window.setScene(scene);
-        window.setTitle("ATM-Bank Simulator"); //set window title
+        mainScene = new Scene(rootPane, W, H);
+        mainScene.getStylesheets().add("atm.css");
+        mainScene.setOnKeyPressed(this::keyPressed);
+        window.setScene(mainScene);
+        window.setTitle("ATM-Bank Simulator");
         window.show();
     }
 
@@ -104,10 +117,20 @@ class View {
         backButton.getStyleClass().add("back-button");
         backButton.setOnAction(event -> controller.process("Back"));
 
-        laMsg = new Label("Welcome to Bank-ATM");  // Message bar at the top
+        laMsg = new Label("Welcome to Bank-ATM");
         laMsg.getStyleClass().add("header-label");
+        HBox.setHgrow(laMsg, Priority.ALWAYS);
 
-        HBox headerRow = new HBox(12, backButton, laMsg);
+        Button themeBtn = new Button("☽");
+        themeBtn.getStyleClass().add("theme-toggle-btn");
+        themeBtn.setOnAction(e -> toggleDarkMode(themeBtn));
+
+        sessionBar = new ProgressBar(0);
+        sessionBar.setMaxWidth(Double.MAX_VALUE);
+        sessionBar.setVisible(false);
+        sessionBar.getStyleClass().add("session-bar");
+
+        HBox headerRow = new HBox(12, backButton, laMsg, themeBtn);
         headerRow.getStyleClass().add("atm-header-row");
         headerRow.setAlignment(Pos.CENTER_LEFT);
 
@@ -153,7 +176,18 @@ class View {
         historyCard.getStyleClass().add("dashboard-card");
         VBox.setVgrow(historyArea, Priority.ALWAYS);
 
-        atmSidePanel.getChildren().addAll(overviewCard, historyCard);
+        clockLabel = new Label();
+        clockLabel.getStyleClass().add("clock-label");
+        DateTimeFormatter clockFmt = DateTimeFormatter.ofPattern("HH:mm:ss   EEE dd MMM yyyy");
+        clockLabel.setText(LocalDateTime.now().format(clockFmt));
+        Timeline clockTick = new Timeline(new KeyFrame(Duration.seconds(1),
+                e -> clockLabel.setText(LocalDateTime.now().format(clockFmt))));
+        clockTick.setCycleCount(Timeline.INDEFINITE);
+        clockTick.play();
+        VBox clockCard = new VBox(clockLabel);
+        clockCard.getStyleClass().add("dashboard-card");
+
+        atmSidePanel.getChildren().addAll(clockCard, overviewCard, historyCard);
         VBox.setVgrow(historyCard, Priority.ALWAYS);
 
         // Define the button layout as a 2D array of text labels.
@@ -162,7 +196,7 @@ class View {
                 {"7", "8", "9", "Pwd", "Dep", "Trf"},
                 {"4", "5", "6", "W/D", "Bal", "Fin"},
                 {"1", "2", "3", "0", "CLR", "Ent"},
-                {"Mini", "EUR", "USD", "", "", ""} };
+                {"Mini", "EUR", "USD", "Acc", "", ""} };
 
         for (int row = 0; row < buttonTexts.length; row++) {
             for (int col = 0; col < buttonTexts[row].length; col++) {
@@ -176,6 +210,8 @@ class View {
                         btn.getStyleClass().add("btn-danger");
                     } else if (text.equals("EUR") || text.equals("USD")) {
                         btn.getStyleClass().add("btn-success");
+                    } else if (text.equals("Acc")) {
+                        btn.getStyleClass().add("btn-primary");
                     }
                     buttonPane.add(btn, col, row);
                 } else {
@@ -192,80 +228,93 @@ class View {
         HBox.setHgrow(atmSidePanel, Priority.NEVER);
 
         grid.add(headerRow, 0, 0);
-        grid.add(atmContentRow, 0, 1);
+        grid.add(sessionBar, 0, 1);
+        grid.add(atmContentRow, 0, 2);
     }
 
     private void buildWelcomePane() {
         welcomePane = new BorderPane();
         welcomePane.getStyleClass().add("welcome-pane");
-        welcomePane.setPrefSize(560, 650);
+        welcomePane.setPrefSize(600, 720);
 
-        welcomeBrand = new Label("ATM Bank Simulator");
+        welcomeBrand = new Label("MSA Bank  ·  ATM");
         welcomeBrand.getStyleClass().add("welcome-brand");
-        welcomeHeader = new HBox(welcomeBrand);
+        Label secureTag = new Label("🔒  Secured for Always");
+        secureTag.getStyleClass().add("welcome-header-tag");
+        welcomeHeader = new HBox();
         welcomeHeader.getStyleClass().add("welcome-header");
         welcomeHeader.setAlignment(Pos.CENTER_LEFT);
+        HBox headerRight = new HBox(secureTag);
+        headerRight.setAlignment(Pos.CENTER_RIGHT);
+        HBox.setHgrow(headerRight, Priority.ALWAYS);
+        welcomeHeader.getChildren().addAll(welcomeBrand, headerRight);
 
         Image logoImage = new Image(getClass().getResourceAsStream("/msa-bank-logo.png"));
         welcomeLogo = new ImageView(logoImage);
         welcomeLogo.getStyleClass().add("welcome-logo");
         welcomeLogo.setPreserveRatio(true);
-        welcomeLogo.setFitWidth(230);
+        welcomeLogo.setFitWidth(200);
 
-        welcomeSlogan = new Label("SECURED FOR ALWAYS");
+        welcomeSlogan = new Label("YOUR TRUSTED BANKING PARTNER");
         welcomeSlogan.getStyleClass().add("welcome-slogan");
         welcomeSlogan.setWrapText(true);
 
-        welcomeTitle = new Label("Welcome!");
+        welcomeTitle = new Label("Welcome Back");
         welcomeTitle.getStyleClass().add("welcome-title");
         welcomeTitle.setWrapText(true);
 
-        welcomeSubtitle = new Label("Your secure banking experience.\nWhat would you like to do today?");
+        welcomeSubtitle = new Label("Secure, fast, and easy.\nWhat would you like to do today?");
         welcomeSubtitle.getStyleClass().add("welcome-subtitle");
         welcomeSubtitle.setWrapText(true);
 
-        welcomeStatus = new Label("Welcome to the ATM");
+        welcomeStatus = new Label("Ready");
         welcomeStatus.getStyleClass().add("welcome-status");
         welcomeStatus.setWrapText(true);
 
-        welcomeActions = new Label("Shortcuts: Ent = Start ATM, New = Create Account, Fin = Exit");
+        Separator divider = new Separator();
+        divider.getStyleClass().add("welcome-divider");
+
+        welcomeActions = new Label("");
         welcomeActions.getStyleClass().add("welcome-actions");
         welcomeActions.setWrapText(true);
 
-        startButton = new Button("Start Login");
-        startButton.getStyleClass().add("welcome-shortcut");
-        startButton.getStyleClass().add("btn-primary");
+        startButton = new Button("🔑   Sign In");
+        startButton.getStyleClass().addAll("welcome-shortcut", "btn-primary");
         startButton.setOnAction(event -> controller.process("Ent"));
-        startButton.setPrefWidth(326);
+        startButton.setPrefWidth(340);
 
-        createButton = new Button("Create Account");
-        createButton.getStyleClass().add("welcome-shortcut");
-        createButton.getStyleClass().add("btn-success");
+        createButton = new Button("＋   Create Account");
+        createButton.getStyleClass().addAll("welcome-shortcut", "btn-success");
         createButton.setOnAction(event -> controller.process("New"));
-        createButton.setPrefWidth(326);
+        createButton.setPrefWidth(340);
 
-        exitButton = new Button("Exit");
-        exitButton.getStyleClass().add("welcome-shortcut");
-        exitButton.getStyleClass().add("welcome-outline");
+        exitButton = new Button("Exit Application");
+        exitButton.getStyleClass().addAll("welcome-shortcut", "welcome-outline");
         exitButton.setOnAction(event -> controller.process("Fin"));
-        exitButton.setPrefWidth(326);
+        exitButton.setPrefWidth(340);
 
-        returnButton = new Button("← Return to welcome screen");
+        returnButton = new Button("← Return to Welcome");
         returnButton.getStyleClass().add("welcome-link");
         returnButton.setOnAction(event -> controller.process("Ent"));
 
-        VBox actionButtons = new VBox(18, startButton, createButton, exitButton);
+        VBox actionButtons = new VBox(14, startButton, createButton, exitButton);
         actionButtons.getStyleClass().add("welcome-buttons");
         actionButtons.setAlignment(Pos.CENTER);
 
-        welcomeCenterBox = new VBox(16, welcomeLogo, welcomeSlogan, welcomeTitle, welcomeSubtitle, welcomeStatus, welcomeActions, actionButtons, returnButton);
+        VBox logoSection = new VBox(8, welcomeLogo, welcomeSlogan);
+        logoSection.setAlignment(Pos.CENTER);
+
+        VBox textSection = new VBox(6, welcomeTitle, welcomeSubtitle, welcomeStatus);
+        textSection.setAlignment(Pos.CENTER);
+
+        welcomeCenterBox = new VBox(14, logoSection, textSection, welcomeActions, divider, actionButtons, returnButton);
         welcomeCenterBox.getStyleClass().add("welcome-center");
         welcomeCenterBox.setAlignment(Pos.CENTER);
 
         welcomePane.setTop(welcomeHeader);
         welcomePane.setCenter(welcomeCenterBox);
         BorderPane.setAlignment(welcomeCenterBox, Pos.CENTER);
-        BorderPane.setMargin(welcomeCenterBox, new Insets(24, 36, 36, 36));
+        BorderPane.setMargin(welcomeCenterBox, new Insets(20, 40, 32, 40));
     }
 
     // This is how the View talks to the Controller
@@ -312,9 +361,52 @@ class View {
         VBox.setVgrow(statementArea, Priority.ALWAYS);
 
         Scene scene = new Scene(layout, 430, 360);
-        scene.getStylesheets().add("atm.css");
+        scene.getStylesheets().add(getCurrentStylesheet());
         statementWindow.setScene(scene);
         statementWindow.show();
+    }
+
+    public void showInactivityWarning(int countdownSeconds, Runnable onStillHere, Runnable onTimeout) {
+        Stage warningWindow = new Stage();
+        warningWindow.initOwner(mainWindow);
+        warningWindow.initModality(Modality.APPLICATION_MODAL);
+        warningWindow.setTitle("Session Timeout Warning");
+        warningWindow.setResizable(false);
+
+        Label questionLabel = new Label("Are you still there?");
+        questionLabel.getStyleClass().add("header-label");
+
+        int[] secondsLeft = {countdownSeconds};
+        Label countdownLabel = new Label("Logging out in " + secondsLeft[0] + " seconds...");
+
+        Button stillHereButton = new Button("I'm still here");
+        stillHereButton.getStyleClass().add("btn-primary");
+
+        Timeline countdown = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+            secondsLeft[0]--;
+            countdownLabel.setText("Logging out in " + secondsLeft[0] + " seconds...");
+            if (secondsLeft[0] <= 0) {
+                warningWindow.close();
+                onTimeout.run();
+            }
+        }));
+        countdown.setCycleCount(countdownSeconds);
+        countdown.play();
+
+        stillHereButton.setOnAction(e -> {
+            countdown.stop();
+            warningWindow.close();
+            onStillHere.run();
+        });
+
+        VBox layout = new VBox(16, questionLabel, countdownLabel, stillHereButton);
+        layout.setPadding(new Insets(28));
+        layout.setAlignment(Pos.CENTER);
+
+        Scene scene = new Scene(layout, 320, 180);
+        scene.getStylesheets().add(getCurrentStylesheet());
+        warningWindow.setScene(scene);
+        warningWindow.show();
     }
 
     private void playButtonPressSound() {
@@ -359,6 +451,66 @@ class View {
         }
     }
 
+    private void keyPressed(KeyEvent event) {
+        String text = event.getText();
+        KeyCode code = event.getCode();
+        if (text != null && text.matches("[0-9]")) {
+            playButtonPressSound();
+            controller.process(text);
+        } else if (code == KeyCode.ENTER) {
+            playButtonPressSound();
+            controller.process("Ent");
+        } else if (code == KeyCode.BACK_SPACE) {
+            playButtonPressSound();
+            controller.process("CLR");
+        } else if (code == KeyCode.ESCAPE) {
+            controller.process("Fin");
+        }
+    }
+
+    public void resetSessionBar(int totalSeconds) {
+        if (sessionBarTimeline != null) {
+            sessionBarTimeline.stop();
+        }
+        sessionBar.setProgress(1.0);
+        sessionBar.setVisible(true);
+        sessionBar.getStyleClass().removeAll("session-bar-warn");
+        sessionBar.getStyleClass().add("session-bar-ok");
+        int[] remaining = {totalSeconds};
+        sessionBarTimeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+            remaining[0]--;
+            double progress = (double) remaining[0] / totalSeconds;
+            sessionBar.setProgress(progress);
+            if (progress <= 0.33 && !sessionBar.getStyleClass().contains("session-bar-warn")) {
+                sessionBar.getStyleClass().removeAll("session-bar-ok");
+                sessionBar.getStyleClass().add("session-bar-warn");
+            }
+        }));
+        sessionBarTimeline.setCycleCount(totalSeconds);
+        sessionBarTimeline.play();
+    }
+
+    public void hideSessionBar() {
+        if (sessionBarTimeline != null) {
+            sessionBarTimeline.stop();
+            sessionBarTimeline = null;
+        }
+        if (sessionBar != null) {
+            sessionBar.setVisible(false);
+        }
+    }
+
+    private void toggleDarkMode(Button themeBtn) {
+        darkMode = !darkMode;
+        mainScene.getStylesheets().clear();
+        mainScene.getStylesheets().add(darkMode ? "atm-dark.css" : "atm.css");
+        themeBtn.setText(darkMode ? "☀" : "☽");
+    }
+
+    private String getCurrentStylesheet() {
+        return darkMode ? "atm-dark.css" : "atm.css";
+    }
+
     // This method is called by the UIModel whenever the UIModel changes.
     // It receives updated information from the UIModel and displays them in the GUI.
     // - msg → shown in the top message label
@@ -371,10 +523,27 @@ class View {
         boolean showGoodbyePage = PAGE_GOODBYE.equals(pageMode);
         boolean showReceiptPage = PAGE_RECEIPT.equals(pageMode);
 
+        boolean wasHidden = !welcomePane.isVisible();
         welcomePane.setVisible(showLandingPage);
         welcomePane.setManaged(showLandingPage);
         grid.setVisible(!showLandingPage);
         grid.setManaged(!showLandingPage);
+
+        if (showGoodbyePage) {
+            if (!welcomePane.getStyleClass().contains("goodbye-mode")) {
+                welcomePane.getStyleClass().add("goodbye-mode");
+            }
+        } else {
+            welcomePane.getStyleClass().remove("goodbye-mode");
+        }
+
+        if (showLandingPage && wasHidden) {
+            welcomePane.setOpacity(0);
+            FadeTransition ft = new FadeTransition(Duration.millis(420), welcomePane);
+            ft.setFromValue(0.0);
+            ft.setToValue(1.0);
+            ft.play();
+        }
 
         if (showReceiptPage) {
             if (!taResult.getStyleClass().contains("receipt-display")) {
@@ -390,10 +559,10 @@ class View {
 
         if (showLandingPage) {
             if (showGoodbyePage) {
-                welcomeTitle.setText("Goodbye!");
-                welcomeSubtitle.setText("Thank you for using our ATM\nsimulator. Have a wonderful day!");
+                welcomeTitle.setText("✓  Session Complete");
+                welcomeSubtitle.setText("Your account is now secure.\nThank you for banking with MSA Bank.");
                 welcomeStatus.setText(msg);
-                welcomeActions.setText("");
+                welcomeActions.setText("Press Enter or click below to return to the welcome screen.");
                 startButton.setVisible(false);
                 startButton.setManaged(false);
                 createButton.setVisible(false);
@@ -403,8 +572,8 @@ class View {
                 returnButton.setVisible(true);
                 returnButton.setManaged(true);
             } else {
-                welcomeTitle.setText("Welcome!");
-                welcomeSubtitle.setText("Your secure banking experience.\nWhat would you like to do today?");
+                welcomeTitle.setText("Welcome Back");
+                welcomeSubtitle.setText("Secure, fast, and easy.\nWhat would you like to do today?");
                 welcomeStatus.setText(msg);
                 welcomeActions.setText(taResultMsg);
                 startButton.setVisible(true);
